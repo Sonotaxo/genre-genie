@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { ChevronLeft, RotateCcw, Microscope, X, ChevronDown, Music2, Youtube, ExternalLink, Github, Search, HelpCircle, Check, Bug, Copy, Sparkles, CheckCircle2, Split, Scale } from "lucide-react";
@@ -7,8 +7,12 @@ import { DescriptorEngine, type DescriptorQuestion } from "@/engine/descriptor-e
 import { ATTRIBUTES, CATEGORY_META, FAMILIES, GENRES, type Category, type Family, type Genre } from "@/engine/data";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 type Screen = "IDLE" | "PLAYING" | "CONVERGED";
 
@@ -574,7 +578,7 @@ export function GenreGenie() {
     : null;
 
   return (
-    <main className="relative mx-auto max-w-4xl px-3.5 py-4 sm:px-6 sm:py-8 md:py-12">
+    <div className="relative mx-auto max-w-4xl px-3.5 py-4 sm:px-6 sm:py-8 md:py-12">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[440px] transition-all duration-700"
@@ -676,60 +680,62 @@ export function GenreGenie() {
         </div>
 
         {screen === "PLAYING" && (
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
-            <div
-              className="h-full bg-gradient-to-r from-pulse via-voice to-sound transition-all duration-500"
-              style={{ width: `${activeCertainty}%` }}
-            />
-          </div>
+          <Progress
+            value={activeCertainty}
+            aria-label="Diagnosis certainty"
+            className="mt-2.5 h-1.5 bg-muted/60"
+            indicatorClassName="bg-transparent bg-gradient-to-r from-pulse via-voice to-sound duration-500"
+          />
         )}
       </header>
 
-      {screen === "IDLE" && <Landing onStart={start} engineMode={engineMode} />}
-      {screen === "PLAYING" && engineMode === "descriptor" && descriptorEngine && descriptorQuestion && (
-        <DescriptorQuestionView
-          key={descriptorEngine.questionCount + (drill ?? "")}
-          engine={descriptorEngine}
-          q={descriptorQuestion}
-          drill={drill}
-          onRespond={respondDescriptor}
-          onUndo={undoDescriptor}
-          onSelectGenre={selectGenreEarlyDescriptor}
-          onChangeDescriptorAnswer={flipDescriptorAnswer}
-        />
-      )}
-      {screen === "PLAYING" && engineMode === "standard" && engine && question && (
-        <QuestionView
-          key={engine.questionCount + (drill ?? "")}
-          engine={engine}
-          q={question.attribute}
-          isAlternative={question.isAlternative ?? false}
-          isConfirming={question.isConfirming ?? false}
-          suspectName={question.suspectName}
-          drill={drill}
-          baseCount={macroAnswers.length}
-          onRespond={respond}
-          onUndo={undo}
-          onSelectGenre={selectGenreEarly}
-          onFlipAnswer={flipAnswer}
-        />
-      )}
-      {screen === "CONVERGED" && (
-        <Diagnosis
-          key={drill ?? "macro"}
-          engine={(engineMode === "descriptor" ? descriptorEngine : engine)!}
-          drill={drill}
-          onDrill={startDrill}
-          onExitDrill={exitDrill}
-          onAgain={() => setScreen("IDLE")}
-          onUndo={engineMode === "descriptor" ? undoDescriptor : undo}
-          onWrong={() => setFeedbackOpen(true)}
-          onFlipAnswer={flipAnswer}
-          onChangeDescriptorAnswer={flipDescriptorAnswer}
-          onCopyDevSnapshot={copyDevSnapshot}
-          isLocalDev={isLocalDev}
-        />
-      )}
+      <main>
+        {screen === "IDLE" && <Landing onStart={start} engineMode={engineMode} />}
+        {screen === "PLAYING" && engineMode === "descriptor" && descriptorEngine && descriptorQuestion && (
+          <DescriptorQuestionView
+            key={descriptorEngine.questionCount + (drill ?? "")}
+            engine={descriptorEngine}
+            q={descriptorQuestion}
+            drill={drill}
+            onRespond={respondDescriptor}
+            onUndo={undoDescriptor}
+            onSelectGenre={selectGenreEarlyDescriptor}
+            onChangeDescriptorAnswer={flipDescriptorAnswer}
+          />
+        )}
+        {screen === "PLAYING" && engineMode === "standard" && engine && question && (
+          <QuestionView
+            key={engine.questionCount + (drill ?? "")}
+            engine={engine}
+            q={question.attribute}
+            isAlternative={question.isAlternative ?? false}
+            isConfirming={question.isConfirming ?? false}
+            suspectName={question.suspectName}
+            drill={drill}
+            baseCount={macroAnswers.length}
+            onRespond={respond}
+            onUndo={undo}
+            onSelectGenre={selectGenreEarly}
+            onFlipAnswer={flipAnswer}
+          />
+        )}
+        {screen === "CONVERGED" && (
+          <Diagnosis
+            key={drill ?? "macro"}
+            engine={(engineMode === "descriptor" ? descriptorEngine : engine)!}
+            drill={drill}
+            onDrill={startDrill}
+            onExitDrill={exitDrill}
+            onAgain={() => setScreen("IDLE")}
+            onUndo={engineMode === "descriptor" ? undoDescriptor : undo}
+            onWrong={() => setFeedbackOpen(true)}
+            onFlipAnswer={flipAnswer}
+            onChangeDescriptorAnswer={flipDescriptorAnswer}
+            onCopyDevSnapshot={copyDevSnapshot}
+            isLocalDev={isLocalDev}
+          />
+        )}
+      </main>
       {(engineMode === "descriptor" ? descriptorEngine : engine) && (
         <FeedbackModal
           open={feedbackOpen}
@@ -741,36 +747,41 @@ export function GenreGenie() {
       {/* Persistent App Footer with Mode Switch & GitHub */}
       <footer className="mt-14 flex flex-col items-center gap-3.5 border-t border-border/40 pt-7 text-center sm:mt-16 sm:pt-8">
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-full border border-border/80 bg-card/80 p-0.5 font-mono text-xs backdrop-blur">
-            <button
-              type="button"
-              onClick={() => {
-                setEngineMode("descriptor");
+          <ToggleGroup
+            type="single"
+            value={engineMode}
+            onValueChange={(value) => {
+              if (value === "descriptor" || value === "standard") {
+                setEngineMode(value);
                 setScreen("IDLE");
-              }}
-              className={`rounded-full px-3 py-1 transition ${
+              }
+            }}
+            aria-label="Identification engine mode"
+            className="flex items-center gap-0.5 rounded-full border border-border/80 bg-card/80 p-0.5 font-mono text-xs backdrop-blur"
+          >
+            <ToggleGroupItem
+              value="descriptor"
+              className={cn(
+                "h-auto min-w-0 rounded-full px-3 py-1 font-mono text-xs transition hover:bg-transparent data-[state=on]:bg-pulse data-[state=on]:font-bold data-[state=on]:text-background data-[state=on]:shadow-sm",
                 engineMode === "descriptor"
-                  ? "bg-pulse font-bold text-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+                  ? "bg-pulse font-bold text-background shadow-sm hover:bg-pulse hover:text-background"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
               🎧 Sensory Descriptors
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEngineMode("standard");
-                setScreen("IDLE");
-              }}
-              className={`rounded-full px-3 py-1 transition ${
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="standard"
+              className={cn(
+                "h-auto min-w-0 rounded-full px-3 py-1 font-mono text-xs transition hover:bg-transparent data-[state=on]:bg-muted data-[state=on]:font-bold data-[state=on]:text-foreground data-[state=on]:shadow-sm",
                 engineMode === "standard"
-                  ? "bg-muted font-bold text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+                  ? "bg-muted font-bold text-foreground shadow-sm hover:bg-muted hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
               🎛️ Standard (Yes/No)
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           {isLocalDev && (
             <button
@@ -800,7 +811,7 @@ export function GenreGenie() {
           {GENRES.length} Genres Cataloged • {ATTRIBUTES.length} Sensory Attributes • 100% In-Browser Engine
         </p>
       </footer>
-    </main>
+    </div>
   );
 }
 
@@ -1061,55 +1072,72 @@ function SupportedGenresCatalog({ onStartFamily }: { onStartFamily: (f: Family) 
           </p>
         </div>
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Label htmlFor="genre-catalog-search" className="sr-only">
+            Search genres, subgenres, and aliases
+          </Label>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
+            id="genre-catalog-search"
             placeholder="Search genres, subgenres, aliases…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-10 rounded-xl bg-card/70 pl-9 pr-8 text-base sm:h-9 sm:text-xs"
           />
           {search && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label="Clear genre search"
+              className="absolute right-2.5 top-1/2 h-auto w-auto -translate-y-1/2 p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
             >
-              <X className="size-4" />
-            </button>
+              <X className="size-4" aria-hidden="true" />
+            </Button>
           )}
         </div>
       </div>
 
       {/* Horizontal Family Filter Bar for fast mobile browsing */}
-      <div className="no-scrollbar -mx-1 mb-5 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
-        <button
-          type="button"
-          onClick={() => setActiveFamily("all")}
-          className={`shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition active:scale-95 ${
+      <ToggleGroup
+        type="single"
+        value={activeFamily}
+        onValueChange={(value) => setActiveFamily((value || "all") as Family | "all")}
+        aria-label="Filter genres by family"
+        className="no-scrollbar -mx-1 mb-5 flex items-center justify-start gap-1.5 overflow-x-auto px-1 pb-1"
+      >
+        <ToggleGroupItem
+          value="all"
+          className={cn(
+            "h-auto min-w-0 shrink-0 rounded-full border px-3 py-1.5 font-mono text-xs font-semibold transition active:scale-95",
             activeFamily === "all"
-              ? "border-pulse bg-pulse/15 text-pulse"
-              : "border-border/70 bg-card/50 text-muted-foreground hover:text-foreground"
-          }`}
+              ? "border-pulse bg-pulse/15 text-pulse hover:bg-pulse/15 hover:text-pulse data-[state=on]:bg-pulse/15 data-[state=on]:text-pulse"
+              : "border-border/70 bg-card/50 text-muted-foreground hover:bg-card/50 hover:text-foreground",
+          )}
         >
           All ({GENRES.length})
-        </button>
+        </ToggleGroupItem>
         {FAMILIES.map((fam) => {
           const isSelected = activeFamily === fam.id;
           return (
-            <button
+            <ToggleGroupItem
               key={fam.id}
-              type="button"
-              onClick={() => setActiveFamily(isSelected ? "all" : fam.id)}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
+              value={fam.id}
+              className={cn(
+                "h-auto min-w-0 shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95",
                 isSelected
-                  ? "border-pulse bg-pulse/15 font-semibold text-pulse"
-                  : "border-border/70 bg-card/50 text-muted-foreground hover:text-foreground"
-              }`}
+                  ? "border-pulse bg-pulse/15 font-semibold text-pulse hover:bg-pulse/15 hover:text-pulse data-[state=on]:bg-pulse/15 data-[state=on]:text-pulse"
+                  : "border-border/70 bg-card/50 text-muted-foreground hover:bg-card/50 hover:text-foreground",
+              )}
             >
               {fam.emoji} {fam.label}
-            </button>
+            </ToggleGroupItem>
           );
         })}
-      </div>
+      </ToggleGroup>
 
       {familyGroups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border py-12 text-center text-muted-foreground">
@@ -1306,6 +1334,7 @@ function AnswerTrail({
   onChangeDescriptorAnswer?: ((questionId: string, newOptionId: string) => void) | undefined;
 }) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
+  const editorPanelId = useId();
 
   if (engine instanceof DescriptorEngine) {
     const items = engine.descriptorAnswers;
@@ -1339,6 +1368,8 @@ function AnswerTrail({
               <button
                 key={ans.questionId}
                 type="button"
+                aria-expanded={isSelected}
+                aria-controls={editorPanelId}
                 onClick={() =>
                   setEditingKey(isSelected ? null : ans.questionId)
                 }
@@ -1360,7 +1391,7 @@ function AnswerTrail({
         </div>
 
         {editingQ && onChangeDescriptorAnswer && (
-          <div className="mt-3 rounded-xl border border-pulse/40 bg-background/85 p-3">
+          <div id={editorPanelId} className="mt-3 rounded-xl border border-pulse/40 bg-background/85 p-3">
             <p className="text-xs font-semibold text-foreground">
               Change answer for: <span className="text-pulse">{editingQ.question}</span>
             </p>
@@ -1425,6 +1456,8 @@ function AnswerTrail({
             <button
               key={ans.attributeId}
               type="button"
+              aria-expanded={isSelected}
+              aria-controls={editorPanelId}
               onClick={() =>
                 setEditingKey(isSelected ? null : ans.attributeId)
               }
@@ -1450,7 +1483,7 @@ function AnswerTrail({
       </div>
 
       {editingAttr && onFlipAnswer && (
-        <div className="mt-3 rounded-xl border border-pulse/40 bg-background/85 p-3">
+        <div id={editorPanelId} className="mt-3 rounded-xl border border-pulse/40 bg-background/85 p-3">
           <p className="text-xs font-semibold text-foreground">
             Change answer for: <span className="text-pulse">{editingAttr.question}</span>
           </p>
@@ -1781,7 +1814,7 @@ function DescriptorQuestionView({
               >
                 <div className="w-full">
                   <div className="flex w-full items-start justify-between gap-2.5">
-                    <h3
+                    <span
                       className={
                         isFallbackOption
                           ? "text-sm font-semibold text-foreground/85 transition-colors group-hover:text-foreground sm:text-base"
@@ -1789,7 +1822,7 @@ function DescriptorQuestionView({
                       }
                     >
                       {opt.label}
-                    </h3>
+                    </span>
                     <span className="shrink-0 text-xl transition-transform group-hover:scale-110 sm:text-2xl">
                       {opt.emoji}
                     </span>
@@ -2382,6 +2415,7 @@ function Diagnosis({
               <button
                 key={r.genre.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() =>
                   setSelectedGenreId(isSelected ? null : r.genre.id)
                 }
@@ -2578,10 +2612,14 @@ ${answerRows}
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground">
+            <Label
+              htmlFor="feedback-real-genre"
+              className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground"
+            >
               Real Genre <span className="text-destructive">*</span>
-            </label>
+            </Label>
             <Input
+              id="feedback-real-genre"
               placeholder="Search or enter genre (e.g. Psy-Trance, Tech House)…"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setActual(null); }}
@@ -2591,6 +2629,8 @@ ${answerRows}
             {list.slice(0, 15).map((g) => (
               <button
                 key={g.id}
+                type="button"
+                aria-pressed={actual === g.id}
                 onClick={() => { setActual(g.id); setSearch(g.name); }}
                 className={`rounded-full border px-2.5 py-1 text-xs transition active:scale-95 ${
                   actual === g.id ? "border-primary bg-primary/20 font-bold text-primary" : "border-border hover:border-primary/50"
@@ -2601,20 +2641,28 @@ ${answerRows}
             ))}
           </div>
           <div>
-            <label className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground">
+            <Label
+              htmlFor="feedback-audio-url"
+              className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground"
+            >
               Audio Sample (optional)
-            </label>
+            </Label>
             <Input
+              id="feedback-audio-url"
               placeholder="Link to YouTube, Spotify, SoundCloud, or Bandcamp…"
               value={audioUrl}
               onChange={(e) => setAudioUrl(e.target.value)}
             />
           </div>
           <div>
-            <label className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground">
+            <Label
+              htmlFor="feedback-note"
+              className="mb-1 block font-mono text-xs uppercase tracking-wider text-muted-foreground"
+            >
               What sound gave it away? (optional)
-            </label>
+            </Label>
             <Textarea
+              id="feedback-note"
               placeholder="e.g. Rolling bassline, squelchy 303 filter, acoustic upright bass, 808 sub…"
               value={note}
               onChange={(e) => setNote(e.target.value)}
